@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>食中毒ミステリー：12人の死</title>
+<meta name="claude:search" content="高校の保健の授業で使う、食中毒の推理ゲーム。12件の証拠のうち7件だけを開き、死者を出した原因の食品と菌を突き止め、防止策を選ぶ。黒地に緑の端末画面風の見た目。食中毒ミステリー、犯人探しゲームに近い。">
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@400;700;900&display=swap">
+
+<style>
+:root {
+  --bg: #050a05;
+  --bg2: #0a120a;
+  --bg3: #0f1c0f;
+  --border: #1a3a1a;
+  --green: #00ff41;
+  --green-dim: #00a828;
+  --green-mute: #005c18;
+  --red: #ff2a2a;
+  --red-dim: #c41a1a;
+  --amber: #ffaa00;
+  --cyan: #00e5ff;
+  --fg: #c8ffc8;
+  --fg-dim: #7ab07a;
+  --fg-mute: #3a5a3a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+body {
+  padding-left: max(0px, env(safe-area-inset-left,0px));
+  padding-right: max(0px, env(safe-area-inset-right,0px));
+}
+body::after {
+  content:'';
+  position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);
+  pointer-events:none;z-index:999;
+}
+#app {
+  height:100%;
+  display:flex;flex-direction:column;
+  max-width:900px;margin:0 auto;
+  padding:0 max(16px,env(safe-area-inset-left,0px));
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.hdr {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 0 8px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.hdr-id { font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--green-dim);letter-spacing:.08em; }
+.hdr-status { font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--red);animation:blink 1.2s step-end infinite; }
+@keyframes blink { 50%{opacity:0} }
+
+#scroll {
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  padding:16px 0 24px;scroll-behavior:smooth;
+}
+#scroll::-webkit-scrollbar{width:4px;}
+#scroll::-webkit-scrollbar-thumb{background:var(--green-mute);border-radius:2px;}
+
+.phase{display:none;} .phase.active{display:block;}
+
+.term { font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--green-dim);letter-spacing:.05em;margin-bottom:4px; }
+.term.sys{color:var(--cyan);}
+.term.alert{color:var(--red);font-size:13px;}
+.term.warn{color:var(--amber);}
+
+.incident-box {
+  border:1px solid var(--red-dim);
+  background:linear-gradient(135deg,#1a0000,#0a0505);
+  border-radius:4px;padding:16px;margin:12px 0 20px;position:relative;
+}
+.incident-box::before {
+  content:'INCIDENT REPORT';position:absolute;top:8px;right:12px;
+  font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--red-dim);letter-spacing:.15em;
+}
+.incident-title { font-size:22px;font-weight:900;color:var(--red);line-height:1.2;margin-bottom:10px;text-shadow:0 0 24px rgba(255,42,42,.4); }
+.incident-meta {
+  display:grid;grid-template-columns:auto 1fr;gap:4px 12px;
+  font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--fg-dim);
+}
+.incident-meta .lbl{color:var(--green-dim);}
+.mission-box { border:1px solid var(--green-mute);background:var(--bg3);border-radius:4px;padding:14px;margin:0 0 20px; }
+.mission-title { font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--cyan);letter-spacing:.15em;margin-bottom:8px; }
+.mission-text{font-size:14px;color:var(--fg);line-height:1.7;}
+.constraint-list{margin:12px 0 0;display:flex;flex-direction:column;gap:6px;}
+.constraint{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--amber);}
+.constraint::before{content:'⚠';font-size:12px;margin-top:2px;flex-shrink:0;}
+
+/* STAGE indicator */
+.stage-bar {
+  display:flex;gap:6px;margin:12px 0 20px;
+}
+.stage-pip {
+  flex:1;padding:8px 4px;text-align:center;
+  border:1px solid var(--border);border-radius:3px;
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+  color:var(--fg-mute);letter-spacing:.05em;
+  transition:border-color .3s,color .3s,background .3s;
+}
+.stage-pip.done { border-color:var(--green-mute);color:var(--green-dim);background:rgba(0,255,65,.04); }
+.stage-pip.active { border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.06); }
+
+.sec-title {
+  font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--green-dim);
+  letter-spacing:.15em;border-bottom:1px solid var(--border);padding-bottom:6px;margin:20px 0 12px;
+}
+.progress-bar{height:2px;background:var(--border);border-radius:1px;margin:0 0 16px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--green-dim);border-radius:1px;transition:width .4s ease;}
+
+/* EVIDENCE */
+.ev-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:20px;
+}
+.ev-card {
+  border:1px solid var(--border);background:var(--bg2);
+  border-radius:4px;padding:12px;cursor:pointer;
+  transition:border-color .2s,background .2s;
+}
+.ev-card:hover{border-color:var(--green-mute);background:var(--bg3);}
+.ev-card.revealed{border-color:#2a4a2a;background:var(--bg3);cursor:default;}
+.ev-num{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--fg-mute);letter-spacing:.1em;margin-bottom:6px;}
+.ev-title{font-size:13px;font-weight:700;color:var(--fg);margin-bottom:8px;}
+.ev-locked{display:flex;flex-direction:column;align-items:center;padding:6px 0 2px;gap:4px;}
+.ev-lock-icon{font-size:20px;opacity:.35;}
+.ev-lock-label{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--fg-mute);letter-spacing:.1em;}
+.ev-content{display:none;}
+.ev-card.revealed .ev-content{display:block;}
+.ev-card.revealed .ev-locked{display:none;}
+.ev-body{font-size:13px;color:var(--fg-dim);line-height:1.65;}
+
+/* ANALYZE */
+.analyze-box{border:1px solid var(--border);background:var(--bg2);border-radius:4px;padding:16px;margin-bottom:14px;}
+.analyze-q{font-size:14px;font-weight:700;color:var(--fg);margin-bottom:10px;line-height:1.5;}
+.analyze-hint{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--fg-mute);margin-bottom:10px;}
+.choices{display:flex;flex-direction:column;gap:6px;}
+.choice-btn {
+  background:var(--bg3);border:1px solid var(--border);border-radius:3px;
+  padding:10px 12px;color:var(--fg);font-size:13px;
+  font-family:'Noto Sans JP',sans-serif;cursor:pointer;text-align:left;
+  transition:border-color .15s,background .15s;display:flex;align-items:center;gap:8px;
+}
+.choice-btn::before{content:attr(data-key);font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--green-dim);min-width:16px;flex-shrink:0;}
+.choice-btn:hover{border-color:var(--green-mute);background:var(--bg);}
+.choice-btn.sel{border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,.05);}
+
+.text-input-wrap{display:flex;flex-direction:column;gap:8px;}
+.term-input {
+  background:var(--bg);border:1px solid var(--green-mute);border-radius:3px;
+  padding:12px 14px;color:var(--green);
+  font-family:'Share Tech Mono',monospace;font-size:15px;letter-spacing:.08em;
+  outline:none;width:100%;transition:border-color .2s;caret-color:var(--green);
+}
+.term-input::placeholder{color:var(--fg-mute);font-size:12px;}
+.term-input:focus{border-color:var(--green-dim);box-shadow:0 0 10px rgba(0,255,65,.1);}
+.input-hint{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--fg-mute);letter-spacing:.05em;}
+
+.submit-btn {
+  display:block;width:100%;padding:14px;background:transparent;
+  border:1px solid var(--green-dim);border-radius:4px;color:var(--green);
+  font-family:'Share Tech Mono',monospace;font-size:14px;letter-spacing:.15em;
+  cursor:pointer;transition:background .2s,box-shadow .2s;margin:8px 0;
+}
+.submit-btn:hover{background:var(--green-mute);box-shadow:0 0 20px rgba(0,255,65,.2);}
+.submit-btn:disabled{opacity:.35;cursor:not-allowed;}
+
+.feedback-box{
+  border-radius:4px;padding:12px 14px;margin:8px 0;
+  font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:.05em;line-height:1.6;
+}
+.feedback-box.error{border:1px solid var(--red-dim);background:#0f0000;color:var(--red);}
+.feedback-box.ok{border:1px solid var(--green);background:#001200;color:var(--green);}
+
+.attempts-row{display:flex;align-items:center;gap:6px;margin:8px 0;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--fg-mute);}
+.attempt-dot{width:8px;height:8px;border-radius:50%;background:var(--green-dim);}
+.attempt-dot.used{background:var(--red-dim);}
+
+.start-btn {
+  display:block;width:100%;padding:16px;background:transparent;
+  border:1px solid var(--green);border-radius:4px;color:var(--green);
+  font-family:'Share Tech Mono',monospace;font-size:15px;letter-spacing:.2em;
+  cursor:pointer;transition:background .2s,box-shadow .2s;margin:20px 0 8px;
+  text-shadow:0 0 10px rgba(0,255,65,.3);
+}
+.start-btn:hover{background:rgba(0,255,65,.08);box-shadow:0 0 24px rgba(0,255,65,.2);}
+
+/* STAGE CLEAR banner */
+.stage-clear{
+  border:1px solid var(--cyan);background:rgba(0,229,255,.05);
+  border-radius:4px;padding:12px 14px;margin:12px 0;
+  font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--cyan);letter-spacing:.08em;
+}
+
+/* ENDING */
+#phase-end{text-align:center;padding:20px 0;}
+.end-banner{border-radius:6px;padding:24px 20px;margin:16px 0;}
+.end-banner.success{border:2px solid var(--green);background:linear-gradient(135deg,#001a00,#002800);}
+.end-banner.fail{border:2px solid var(--red);background:linear-gradient(135deg,#1a0000,#200000);}
+.end-icon{font-size:48px;margin-bottom:12px;}
+.end-title{font-family:'Share Tech Mono',monospace;font-size:22px;letter-spacing:.15em;margin-bottom:12px;}
+.end-banner.success .end-title{color:var(--green);}
+.end-banner.fail .end-title{color:var(--red);}
+.end-msg{font-size:14px;color:var(--fg-dim);line-height:1.8;}
+.answer-reveal{border:1px solid var(--green-mute);background:var(--bg3);border-radius:4px;padding:16px;margin:16px 0;text-align:left;}
+.answer-reveal h3{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--cyan);letter-spacing:.15em;margin-bottom:10px;}
+.answer-item{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--fg-dim);margin-bottom:8px;}
+.answer-item .lbl{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--green-dim);}
+.retry-btn{display:inline-block;padding:12px 28px;background:transparent;border:1px solid var(--fg-mute);border-radius:4px;color:var(--fg-dim);font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:.1em;cursor:pointer;margin-top:16px;transition:border-color .2s;}
+.retry-btn:hover{border-color:var(--fg-dim);}
+
+.tcur{color:var(--green);margin-left:1px;animation:blink .8s step-end infinite;}
+@media (prefers-reduced-motion:reduce){.tcur{animation:none;}}
+#ev-grid{display:block;}
+.ev-cat{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:18px 0 8px;padding-bottom:4px;border-bottom:1px dashed var(--border);}
+.ev-cat:first-child{margin-top:4px;}
+.ev-cat-name{font-family:'Share Tech Mono','Noto Sans JP',monospace;font-size:13px;color:var(--cyan);letter-spacing:.08em;}
+.ev-cat-sub{font-size:11px;color:var(--fg-mute);}
+.ev-grid-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
+@media(max-width:500px){
+  .ev-grid,.ev-grid-in{grid-template-columns:1fr;}
+  .incident-title{font-size:18px;}
+  .stage-pip{font-size:9px;padding:6px 2px;}
+}
+</style>
+
+
+</head>
+<body>
+<div id="app">
+  <div class="hdr">
+    <div class="hdr-id">AI-AGENT SYS / UNIT-07 / HOKEN-CLASS</div>
+    <div class="hdr-status">■ MISSION ACTIVE</div>
+  </div>
+  <div id="scroll">
+
+    <!-- INTRO -->
+    <div id="phase-intro" class="phase active">
+      <div style="height:12px"></div>
+      <div class="term sys">[ SECURE CONNECTION ESTABLISHED ]</div>
+      <div class="term sys">[ TEMPORAL UNIT INITIALIZED ]</div>
+      <div class="incident-box">
+        <div class="incident-title">12名の死亡事案<br>文化祭 食中毒インシデント</div>
+        <div class="incident-meta">
+          <span class="lbl">DATE</span><span>2026年11月19日 文化祭当日</span>
+          <span class="lbl">LOC</span><span>学校 食品販売ブース</span>
+          <span class="lbl">VICTIMS</span><span>50名が発症、うち12名が死亡</span>
+          <span class="lbl">CAUSE</span><span>食中毒（複数の食品に問題あり・死因は未特定）</span>
+          <span class="lbl">STATUS</span><span style="color:var(--red)">CRITICAL — 未然防止ミッション発動</span>
+        </div>
+      </div>
+      <div class="mission-box">
+        <div class="mission-title">▶ BACKGROUND / 事件の背景</div>
+        <div class="mission-text">
+          11月19日は文化祭の初日。3年生のクラス企画「Bブース」が、校庭のテントで食べ物を販売していた。下ごしらえは調理室で行い、校庭のテントで提供していた。
+        </div>
+        <div class="incident-meta" style="margin-top:12px;">
+          <span class="lbl">パスタ</span><span>野菜たっぷりアラビアータ（1皿400円・約120皿）。味つけはクラスで考え、麺とソースは前日から準備して、注文を受けて盛りつけた。</span>
+          <span class="lbl">唐揚げ</span><span>「ジューシー醤油唐揚げ」（鶏もも肉・5個300円・約250食）。前日に買った生の鶏肉約15kgを、担当の生徒の家のレシピで味つけ。冷蔵庫に入りきらない分はクーラーボックスで保管し、揚げたものは大皿に並べて販売した。</span>
+          <span class="lbl">たこ焼き</span><span>「ふわとろ大阪風たこ焼き」（6個300円・約200食）。冷凍のタコと、卵・牛乳入りの生地を使い、校庭のテントの鉄板で焼いた。マヨネーズやかつお節は家から持ち寄り、昼は行列ができた。</span>
+          <span class="lbl">担当</span><span>生徒8名（唐揚げ3・パスタ3・たこ焼き2）。顧問の先生1名が見回り</span>
+          <span class="lbl">来場</span><span>約300名。生徒・教員・保護者・近所の人が食べた</span>
+        </div>
+        <div class="term sys" style="margin-top:14px;">[ TIMELINE ]</div>
+        <div class="incident-meta" style="margin-top:6px;">
+          <span class="lbl">前日 18:00</span><span>パスタの下準備を調理室で行う</span>
+          <span class="lbl">当日 07:00</span><span>唐揚げ・たこ焼きの仕込みと調理を始める</span>
+          <span class="lbl">当日 09:30</span><span>販売開始（テントで3品とも販売）</span>
+          <span class="lbl">当日 15:00</span><span>最初の救急搬送。夕方までに受診者が相次ぐ</span>
+          <span class="lbl">翌日〜</span><span>別の症状で容体が悪化する人が出て、最終的に12名が死亡</span>
+        </div>
+        <div class="mission-text" style="margin-top:12px;color:var(--fg-dim);font-size:13px;">
+          あなたの手元には、事故のあとに集められた「証拠ファイル」が12件ある。ただし解析の時間は限られていて、見ることができるのは7件だけ。ここに書かれていない細かい作り方や検査の結果は、証拠ファイルの中にしか書かれていない。
+        </div>
+      </div>
+      <div class="mission-box">
+        <div class="mission-title">▶ MISSION BRIEFING</div>
+        <div class="mission-text">
+          あなたは死亡者を救うために、過去に送り込まれたAIです。<br><br>
+          証拠を分析し、<strong style="color:var(--fg)">3段階のミッション</strong>をすべてクリアして、対策コードを担任の土偶羅先生へ送信せよ。<br>
+          ミッションは順番に解除される。食中毒そのものは起きてしまう。<strong style="color:var(--fg)">12名を死なせた原因だけ</strong>を見抜け。
+        </div>
+        <div class="constraint-list">
+          <div class="constraint">ステージ1・2の送信チャンスは各3回まで。ステージ3は一発勝負（1回でも間違えたら終了）！</div>
+          <div class="constraint">証拠12件から7件だけ見ることができる</div>
+        </div>
+      </div>
+      <div class="term warn">[ CAUTION: どの食品も怪しい。死亡に結びつくものだけを見極めよ ]</div>
+      <button class="start-btn" onclick="startMission()">▶ MISSION START</button>
+    </div>
+
+    <!-- EVIDENCE + STAGES -->
+    <div id="phase-evidence" class="phase">
+      <div class="term sys" style="margin-bottom:8px;">[ EVIDENCE DATABASE — 12 FILES ]</div>
+
+      <div class="stage-bar">
+        <div class="stage-pip" id="sp1">STAGE 1<br>原因食品</div>
+        <div class="stage-pip" id="sp2">STAGE 2<br>原因菌</div>
+        <div class="stage-pip" id="sp3">STAGE 3<br>対策コード</div>
+      </div>
+
+      <div class="mission-box" style="margin:0 0 16px;">
+        <div class="mission-title">▶ 3つの問い / QUESTIONS</div>
+        <div class="incident-meta" style="font-size:13px;gap:8px 12px;">
+          <span class="lbl">STAGE 1</span><span style="color:var(--fg)">死亡した12名の死因となった食品は？（文字で書く）</span>
+          <span class="lbl">STAGE 2</span><span style="color:var(--fg)">死亡の原因となった菌の名前は？（文字で書く）</span>
+          <span class="lbl">STAGE 3</span><span style="color:var(--fg)">死亡を防ぐために、最も有効な対策は？（4つから選ぶ）</span>
+        </div>
+        <div class="term warn" style="margin-top:10px;">// 見られる証拠は7件だけ。この3つに答えられるように、開くファイルを選べ。</div>
+      </div>
+
+      <div class="progress-bar"><div class="progress-fill" id="ev-progress" style="width:0%"></div></div>
+      <div class="sec-title">▶ 証拠ファイル / EVIDENCE FILES</div>
+      <div class="term warn" id="open-counter" style="margin-bottom:12px;">// 開けるファイルは残り <span id="open-remaining">7</span> 件。選べ。</div>
+
+      <div class="term" style="margin-bottom:2px;">// 種類ごとに分けて、上から時間の順に並べてある</div>
+      <div class="ev-grid" id="ev-grid"></div>
+
+      <!-- STAGE 1 -->
+      <div id="stage1-section" style="display:none">
+        <div class="sec-title">▶ STAGE 1 — 原因食品の特定</div>
+        <div class="analyze-box">
+          <div class="analyze-q">死亡した12名の死因となった食品はどれか？</div>
+          <div class="analyze-hint">// 原因の食品を自分の言葉で書け</div>
+          <div class="text-input-wrap">
+            <input type="text" class="term-input" id="s1-input" placeholder="食品名を入力..." oninput="onS1Input(this.value)" autocomplete="off" spellcheck="false">
+            <div class="input-hint">ひらがな・カタカナ・漢字どれでも可。選択肢はない</div>
+          </div>
+        </div>
+        <div id="s1-feedback"></div>
+        <div class="attempts-row" data-stage="1">この段階の残りチャンス：<span class="attempt-dot"></span><span class="attempt-dot"></span><span class="attempt-dot"></span></div>
+        <button class="submit-btn" id="s1-btn" onclick="submitS1()" disabled>▶ STAGE 1 送信</button>
+      </div>
+
+      <!-- STAGE 2 -->
+      <div id="stage2-section" style="display:none">
+        <div class="stage-clear">[ STAGE 1 CLEARED ] 原因食品を特定。次の分析へ。</div>
+        <div class="sec-title">▶ STAGE 2 — 原因菌の特定</div>
+        <div class="analyze-box">
+          <div class="analyze-q">死亡の原因となった菌の名前を入力せよ</div>
+          <div class="analyze-hint">// 症状・検体データから判断せよ（候補は複数ある）</div>
+          <div class="text-input-wrap">
+            <input type="text" class="term-input" id="s2-input" placeholder="菌名を入力..." oninput="onS2Input(this.value)" autocomplete="off" spellcheck="false">
+            <div class="input-hint">日本語・英語どちらでも可</div>
+          </div>
+        </div>
+        <div id="s2-feedback"></div>
+        <div class="attempts-row" data-stage="2">この段階の残りチャンス：<span class="attempt-dot"></span><span class="attempt-dot"></span><span class="attempt-dot"></span></div>
+        <button class="submit-btn" id="s2-btn" onclick="submitS2()" disabled>▶ STAGE 2 送信</button>
+      </div>
+
+      <!-- STAGE 3 -->
+      <div id="stage3-section" style="display:none">
+        <div class="stage-clear">[ STAGE 2 CLEARED ] 原因菌を特定。最終対策コードを担任の土偶羅先生へ送信せよ。</div>
+        <div class="sec-title">▶ STAGE 3 — 防止対策コードの送信</div>
+        <div class="analyze-box">
+          <div class="analyze-q">ソースによる12名の死亡を防ぐために、最も有効な対策を選べ</div>
+          <div class="analyze-hint">// 特定した菌の特性をふまえて判断せよ</div>
+          <div class="choices" id="s3-choices"></div>
+        </div>
+        <div id="s3-feedback"></div>
+
+        <div class="attempts-row" data-stage="3">この段階の残りチャンス：<span class="attempt-dot"></span>（一発勝負！間違えたら終了）</div>
+
+        <button class="submit-btn" id="s3-btn" onclick="submitS3()" disabled>▶ 対策コードを土偶羅先生へ送信</button>
+      </div>
+    </div>
+
+    <!-- END -->
+    <div id="phase-end" class="phase">
+      <div id="end-content"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const CATS = [
+  { key:'cook', name:'① 調理の記録', sub:'どう作られたか' },
+  { key:'eat',  name:'② 喫食調査', sub:'誰が何を食べたか' },
+  { key:'sym',  name:'③ 症状・受診の記録', sub:'いつ、どんな症状が出たか' },
+  { key:'lab',  name:'④ 検査結果', sub:'事故のあとの分析' },
+  { key:'say',  name:'⑤ 証言・専門家の所見', sub:'人の話' }
+];
+
+const EVIDENCE = [
+  {
+    id:'E001', cat:'cook', when:'前日 18:00〜', title:'調理記録（野菜たっぷりアラビアータ）',
+    body:'「野菜たっぷりアラビアータ」を提供した。ソースは前日の18時に仕込み、材料はトマト・玉ねぎ・缶詰コーンと、2週間前に生のにんにくを油に漬けて作った自家製にんにく油。にんにく油は棚に常温で置いていた。できたソースはフタをした深い鍋に入れて、調理室に一晩（約18時間）置いた。麺は前日の夜に茹でて、くっつかないよう油をまぶし、フタなしのバットに広げて常温で置いた。当日は、ソースも麺も火を入れ直さず、注文を受けてから盛りつけて提供した。'
+  },
+  {
+    id:'E002', cat:'cook', when:'当日 07:00〜', title:'調理記録（ジューシー醤油唐揚げ）',
+    body:'当日の朝、冷蔵庫とクーラーボックスから出した生の鶏もも肉を切って下味をつけ、揚げた。肉を切ったまな板と包丁は洗わずに、続けて野菜を切るのにも使った。揚げ時間は短めで、大きい肉は中が生っぽいものもあった。揚げたあとは保温せず、昼まで常温で並べて販売した。'
+  },
+  {
+    id:'E003', cat:'cook', when:'当日 08:00〜', title:'調理記録（ふわとろ大阪風たこ焼き）',
+    body:'タコは冷凍品を前日に冷蔵庫へ移して解凍した。生地は当日の朝に作り、注文を受けてから鉄板で焼いた。昼のピークは行列ができ、生地を継ぎ足しながら焼き続けた。焼く係が会計も兼ねていて、お金を触った手でそのまま生地を丸めることもあった。マヨネーズとかつお節は家から持ち寄った開封済みのもので、テントの机に出したままだった。タコを切るまな板と包丁は、生の鶏肉用とは別のものを使い、焼きたてをすぐに提供した。'
+  },
+  {
+    id:'E004', cat:'eat', when:'当日', title:'喫食調査（亡くなった12名）',
+    body:'12名全員が「アラビアータ」を食べていた。唐揚げも食べた人は9名で、唐揚げを食べていない人が3名いた。たこ焼きを食べた人は4名だった。'
+  },
+  {
+    id:'E005', cat:'eat', when:'当日', title:'喫食調査（回復した38名）',
+    body:'38名のうち33名が唐揚げを食べていた。唐揚げを食べていない5名は、ソースをほとんどかけない麺だけのパスタを食べていた。パスタを食べた人は計7名（残り2名は唐揚げも食べた）で、7名ともソースはほとんどかけなかったと答えている。'
+  },
+  {
+    id:'E006', cat:'sym', when:'当日〜翌日', title:'受診記録',
+    body:'文化祭当日の午後から夜にかけて、嘔吐・下痢・腹痛・発熱で受診した人が計38名。ほとんどが点滴を受け、2〜3日で回復した。一方、翌日から翌々日にかけて別の症状で搬送された人が12名おり、全員が回復せず亡くなった。'
+  },
+  {
+    id:'E007', cat:'sym', when:'食後 1〜2日', title:'重症者12名の症状の経過',
+    body:'発症は食後およそ1〜2日。最初は「ものが二重に見える」「まぶたが重い」、次に「声が出ない」「飲み込めない」、最後に「息ができない」と進んだ。熱はほとんどなく、下痢のない人が多かった。意識は最後までしっかりしていた。'
+  },
+  {
+    id:'E008', cat:'lab', when:'事故後', title:'検査結果（ジューシー醤油唐揚げ・調理器具）',
+    body:'唐揚げの一部と、生の鶏肉を切ったまな板・包丁の表面から、食中毒の原因になる細菌が基準を超えて検出された。回復した人の便からも同じ細菌が検出された。'
+  },
+  {
+    id:'E009', cat:'lab', when:'事故後', title:'検査結果（野菜たっぷりアラビアータ）',
+    body:'残っていた麺を検査すると、細菌が増えていたことを示す数値が基準を超えていた。ソースの残りからは、空気をきらう性質の菌と、その菌がつくる神経に作用する毒素が検出された。毒素は少量でも致死量にあたるレベルだった。使った缶詰コーンは缶のふくらみがなく、中身の検査も異常なしだった。'
+  },
+  {
+    id:'E010', cat:'lab', when:'事故後', title:'検査結果（ふわとろ大阪風たこ焼き）',
+    body:'生地・タコ・トッピングを検査したが、食中毒の原因になる細菌は基準以下だった。たこ焼きだけを食べた人は20名いて、全員に症状はなかった。'
+  },
+  {
+    id:'E011', cat:'say', when:'事故後', title:'生徒たちの証言',
+    body:'「唐揚げは中がピンク色のものがあって、正直こわかった。食べたあとお腹を壊した。」「パスタのソースはおいしかった。変なにおいも変な味もなかった。」「たこ焼きは焼きたてで、みんな問題なかったと思う。」'
+  },
+  {
+    id:'E012', cat:'say', when:'事故後', title:'学校医の所見',
+    body:'「軽症の方は典型的な細菌性食中毒で、よくある経過です。重症の方は、熱がなく神経の症状が中心で、ふつうの食中毒では説明がつきません。しかも毒素が体に入ってしまうと、後から打てる手はごくわずかです。」'
+  }
+];
+
+const S1_ANSWERS = ['アラビアータ','パスタ','ソース','そーす','にんにく','ニンニク','大蒜','ガーリック'];
+const S1_WRONG = ['唐揚','から揚','からあげ','カラアゲ','たこ焼','たこやき','まな板','まないた','包丁','缶詰','かんづめ','コーン'];
+
+const S2_ANSWERS = ['ボツリヌス','ボツリヌス菌','botulinum','clostridium','クロストリジウム','ボツリヌスきん'];
+
+const S3_CHOICES = [
+  { key:'A', text:'ソースを扱う人は、手洗いと使い捨て手袋を徹底し、ソース用の器具は毎回消毒する' },
+  { key:'B', text:'ソースは前日に仕込んでフタをして置き、提供の直前に75℃で1分以上温め直す' },
+  { key:'C', text:'ソースに使う缶詰コーンをやめて、新鮮な生のコーンに変える' },
+  { key:'D', text:'にんにく油は自家製をやめ、ソースは当日につくる。作り置きが必要なら10℃以下で冷蔵する', correct:true }
+];
+
+const MAX_OPEN = 7;
+let evRevealed = new Set();
+let s1Text = '', s2Text = '', s3Sel = null;
+let attempts = 3;
+let stage = 0; // 0=evidence, 1=s1, 2=s2, 3=s3, 4=done
+let missionDone = false;
+
+const TYPE_CPS = 10;
+const REDUCED = false;
+let activeTyping = [];
+
+function prepTyping(root) {
+  const nodes = [];
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  while (w.nextNode()) { if (w.currentNode.nodeValue.trim()) nodes.push(w.currentNode); }
+  const full = nodes.map(n => n.nodeValue);
+  root.style.minHeight = root.offsetHeight + 'px';
+  nodes.forEach(n => { n.nodeValue = ''; });
+  return { root, nodes, full };
+}
+
+function typeSeq(els, cps) {
+  els = els.filter(Boolean);
+  if (REDUCED || !els.length) return Promise.resolve();
+  const speed = cps || TYPE_CPS;
+  const preps = els.map(prepTyping);
+  const job = { done: false };
+  activeTyping.push(job);
+  const cur = document.createElement('span');
+  cur.className = 'tcur';
+  cur.textContent = '█';
+  return new Promise(resolve => {
+    let pi = 0, ni = 0, ci = 0, acc = 0, last = performance.now();
+    function finishAll() {
+      if (job.done) return;
+      preps.forEach(p => {
+        p.nodes.forEach((n, i) => { n.nodeValue = p.full[i]; });
+        p.root.style.minHeight = '';
+      });
+      cur.remove();
+      job.done = true;
+      activeTyping = activeTyping.filter(j => j !== job);
+      resolve();
+    }
+    job.finish = finishAll;
+    function step(now) {
+      if (job.done) return;
+      acc += (now - last) * speed / 1000;
+      last = now;
+      let n = Math.floor(acc);
+      acc -= n;
+      while (n > 0 && pi < preps.length) {
+        const p = preps[pi];
+        if (ni >= p.nodes.length) { p.root.style.minHeight = ''; pi++; ni = 0; ci = 0; continue; }
+        const full = p.full[ni];
+        const take = Math.min(n, full.length - ci);
+        ci += take; n -= take;
+        p.nodes[ni].nodeValue = full.slice(0, ci);
+        if (ci >= full.length) { ni++; ci = 0; }
+      }
+      while (pi < preps.length && ni >= preps[pi].nodes.length) { preps[pi].root.style.minHeight = ''; pi++; ni = 0; ci = 0; }
+      if (pi >= preps.length) { finishAll(); return; }
+      const p = preps[pi];
+      const node = p.nodes[Math.min(ni, p.nodes.length - 1)];
+      if (node && node.parentNode) node.parentNode.insertBefore(cur, node.nextSibling);
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function skipTyping() {
+  activeTyping.slice().forEach(j => { if (j.finish) j.finish(); });
+}
+document.addEventListener('pointerdown', skipTyping, true);
+
+function typeIntro() {
+  typeSeq(Array.from(document.getElementById('phase-intro').children));
+}
+function typeStage(id) {
+  const sec = document.getElementById(id);
+  typeSeq(Array.from(sec.querySelectorAll('.stage-clear, .sec-title, .analyze-q, .analyze-hint')), 14);
+}
+
+function startMission() {
+  show('phase-intro', false); show('phase-evidence', true);
+  renderGrid(); updateStagePips();
+  scrollTop();
+}
+
+function renderGrid() {
+  const g = document.getElementById('ev-grid');
+  g.innerHTML = '';
+  CATS.forEach(cat => {
+    const items = EVIDENCE.map((e,i)=>({e,i})).filter(x=>x.e.cat===cat.key);
+    if (!items.length) return;
+    const h = document.createElement('div');
+    h.className = 'ev-cat';
+    h.innerHTML = '<span class="ev-cat-name">'+cat.name+'</span><span class="ev-cat-sub">'+cat.sub+'</span>';
+    g.appendChild(h);
+    const inner = document.createElement('div');
+    inner.className = 'ev-grid-in';
+    items.forEach(({e:ev,i}) => {
+      const c = document.createElement('div');
+      c.className = 'ev-card'; c.id = 'ec'+i;
+      c.innerHTML = `
+        <div class="ev-num">FILE ${ev.id} ／ ${ev.when}</div>
+        <div class="ev-title">${ev.title}</div>
+        <div class="ev-locked">
+          <div class="ev-lock-icon">🔒</div>
+          <div class="ev-lock-label">TAP TO ANALYZE</div>
+        </div>
+        <div class="ev-content"><div class="ev-body">${ev.body}</div></div>
+      `;
+      c.onclick = () => revealEv(i, c);
+      inner.appendChild(c);
+    });
+    g.appendChild(inner);
+  });
+}
+
+function revealEv(i, card) {
+  if (stage > 0) return;
+  if (evRevealed.has(i)) return;
+  if (evRevealed.size >= MAX_OPEN) return;
+  card.classList.add('revealed');
+  typeSeq([card.querySelector('.ev-body')],14);
+  evRevealed.add(i);
+  const rem = MAX_OPEN - evRevealed.size;
+  document.getElementById('ev-progress').style.width = (evRevealed.size/MAX_OPEN*100)+'%';
+  document.getElementById('open-remaining').textContent = rem;
+  // Lock remaining cards
+  if (evRevealed.size >= MAX_OPEN) {
+    document.querySelectorAll('.ev-card:not(.revealed)').forEach(c => {
+      c.style.opacity = '0.35';
+      c.style.cursor = 'not-allowed';
+    });
+    document.getElementById('open-counter').innerHTML = '// 解析リミットに達した。STAGE 1を解除する。';
+    stage = 1;
+    renderS1();
+    updateStagePips();
+    setTimeout(()=>{
+      document.getElementById('stage1-section').scrollIntoView({behavior:'smooth',block:'start'});
+    }, 300);
+  }
+}
+
+function renderS1() {
+  document.getElementById('stage1-section').style.display='block';
+  typeStage('stage1-section');
+}
+
+function renderS3() {
+  document.getElementById('stage3-section').style.display='block';
+  const c = document.getElementById('s3-choices');
+  c.innerHTML='';
+  S3_CHOICES.forEach(ch => {
+    const b = document.createElement('button');
+    b.className='choice-btn'; b.setAttribute('data-key',ch.key); b.textContent=ch.text;
+    b.onclick=()=>{ selChoice('s3-choices',ch.key); s3Sel=ch.key; document.getElementById('s3-btn').disabled=false; };
+    c.appendChild(b);
+  });
+}
+
+function selChoice(cid, key) {
+  document.querySelectorAll(`#${cid} .choice-btn`).forEach(b=>b.classList.remove('sel'));
+  document.querySelector(`#${cid} [data-key="${key}"]`).classList.add('sel');
+}
+
+function onS2Input(v) {
+  s2Text=v;
+  document.getElementById('s2-btn').disabled = v.trim().length < 2;
+}
+
+function checkS2(text) {
+  const n = text.trim().toLowerCase().replace(/\s+/g,'');
+  return S2_ANSWERS.some(a => n.includes(a.toLowerCase().replace(/\s+/g,'')));
+}
+
+function onS1Input(v) {
+  s1Text=v;
+  document.getElementById('s1-btn').disabled = v.trim().length < 2;
+}
+
+function toHira(t) {
+  return t.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-0x60));
+}
+
+function checkS1(text) {
+  const n = toHira(text.trim().toLowerCase().replace(/[\s\u3000]+/g,''));
+  const ok = S1_ANSWERS.some(a => n.includes(toHira(a)));
+  const noodleOnly = /めん|麺/.test(n) && !/そーす|にんにく|がーりっく/.test(n);
+  const ng = noodleOnly || S1_WRONG.some(a => n.includes(toHira(a)));
+  return ok && !ng;
+}
+
+function submitS1() {
+  if (checkS1(s1Text)) {
+    stage=2; attempts=3;
+    document.getElementById('stage2-section').style.display='block';
+    typeStage('stage2-section');
+    updateStagePips();
+    document.getElementById('s1-btn').disabled=true;
+    document.getElementById('s1-input').readOnly=true;
+    setTimeout(()=>document.getElementById('stage2-section').scrollIntoView({behavior:'smooth',block:'start'}),200);
+  } else {
+    consumeAttempt('s1-feedback');
+    s1Text='';
+    document.getElementById('s1-input').value='';
+    document.getElementById('s1-btn').disabled=true;
+  }
+}
+
+function submitS2() {
+  const ok = checkS2(s2Text);
+  if (ok) {
+    stage=3; attempts=1;
+    renderS3();
+    typeStage('stage3-section');
+    updateStagePips();
+    document.getElementById('s2-btn').disabled=true;
+    setTimeout(()=>document.getElementById('stage3-section').scrollIntoView({behavior:'smooth',block:'start'}),200);
+  } else {
+    consumeAttempt('s2-feedback');
+    s2Text='';
+    document.getElementById('s2-input').value='';
+    document.getElementById('s2-btn').disabled=true;
+  }
+}
+
+function submitS3() {
+  const ok = S3_CHOICES.find(c=>c.key===s3Sel)?.correct===true;
+  if (ok) {
+    showEnding(true);
+  } else {
+    consumeAttempt('s3-feedback');
+    s3Sel=null;
+    document.querySelectorAll('#s3-choices .choice-btn').forEach(b=>b.classList.remove('sel'));
+    document.getElementById('s3-btn').disabled=true;
+  }
+}
+
+function consumeAttempt(fbId) {
+  attempts--;
+  updateDots();
+  if (attempts <= 0) { showEnding(false); return; }
+  document.getElementById(fbId).innerHTML = `
+    <div class="feedback-box error">[ ERROR ] 送信コードが一致しない。再調査せよ。この段階の残りチャンス: ${attempts}回</div>
+  `;
+  typeSeq([document.getElementById(fbId).firstElementChild],14);
+}
+
+function updateDots() {
+  document.querySelectorAll('.attempts-row[data-stage="'+stage+'"] .attempt-dot').forEach((d,i)=>{
+    if(i < (stage===3?1:3)-attempts) d.classList.add('used');
+  });
+}
+
+function updateStagePips() {
+  const pips = [document.getElementById('sp1'),document.getElementById('sp2'),document.getElementById('sp3')];
+  pips.forEach((p,i)=>{
+    p.className='stage-pip';
+    if(stage>i+1) p.classList.add('done');
+    else if(stage===i+1) p.classList.add('active');
+  });
+  if(stage===1) pips[0].classList.add('active');
+  if(stage===2) { pips[0].classList.add('done'); pips[1].classList.add('active'); }
+  if(stage===3) { pips[0].classList.add('done'); pips[1].classList.add('done'); pips[2].classList.add('active'); }
+}
+
+function showEnding(success) {
+  skipTyping();
+  missionDone=true;
+  show('phase-evidence',false); show('phase-end',true);
+  const c = document.getElementById('end-content');
+  const report = `
+      <div class="answer-reveal">
+        <h3>▶ ANALYSIS REPORT</h3>
+        <div class="answer-item"><span class="lbl">回復38名</span><span>唐揚げ・まな板が原因のふつうの食中毒（鶏肉やまな板から広がる細菌）。食中毒そのものは、実際に起きる状況だった。</span></div>
+        <div class="answer-item"><span class="lbl">死亡12名</span><span>自家製にんにく油入りソースの「ボツリヌス毒素」。唐揚げでも、生肉でも、麺でもない。</span></div>
+        <div class="answer-item"><span class="lbl">見分け方</span><span>症状：熱なし・まぶた／声／飲み込み／呼吸の順に進む神経の症状・意識ははっきり。喫食：亡くなった12名は全員ソース入りパスタを食べ、麺だけの人は軽症だった。</span></div>
+        <div class="answer-item"><span class="lbl">ひっかけ</span><span>「ソースは味もにおいも変じゃなかった」→ ボツリヌス毒素には味もにおいもない。「唐揚げが生っぽかった」→ 事実だが、死因ではない。麺で細菌が増えていたのも事実だが、重い症状にはならない。</span></div>
+        <div class="answer-item"><span class="lbl">なぜ起きた</span><span>空気の少ない油の中や、フタをした深い鍋の底は、ボツリヌス菌（かたい殻の「芽胞」で生き延びる菌）が増えやすい。常温で18時間置かれ、毒素がつくられた。</span></div>
+        <div class="answer-item"><span class="lbl">対策</span><span>毒素は80℃で30分ほどの加熱でやっと壊れる。ふつうの「75℃で1分」では足りない。だから「毒素をつくらせない」ことが大事：自家製の油漬けを使わない、作り置きは冷蔵、当日つくる。</span></div>
+      </div>`;
+  if(success){
+    c.innerHTML=`
+      <div class="term sys" style="margin-bottom:16px;">[ TRANSMISSION COMPLETE — ALL STAGES CLEARED ]</div>
+      <div class="end-banner success">
+        <div class="end-icon">✅</div>
+        <div class="end-title">MISSION COMPLETE</div>
+        <div class="end-msg">
+          対策コードが担任の土偶羅先生に届いた。自家製にんにく油は使われず、ソースは当日つくられた。<br><br>
+          <strong style="color:var(--green)">12名の命が救われた。</strong>
+        </div>
+      </div>
+      ${report}
+    `;
+  } else {
+    c.innerHTML=`
+      <div class="term alert" style="margin-bottom:16px;">[ TRANSMISSION FAILED — TIMELINE UNCHANGED ]</div>
+      <div class="end-banner fail">
+        <div class="end-icon">💀</div>
+        <div class="end-title">MISSION FAILED</div>
+        <div class="end-msg">
+          この段階の送信チャンスをすべて失った。<br>
+          タイムラインは変わらず——<br><br>
+          <strong style="color:var(--red)">12名が死亡した。</strong>
+        </div>
+      </div>
+      ${report}
+      <button class="retry-btn" onclick="retryMission()">▶ RETRY MISSION</button>
+    `;
+  }
+  scrollTop();
+  typeSeq(Array.from(c.children),14);
+}
+
+function retryMission() {
+  evRevealed=new Set(); s1Text=''; s2Text=''; s3Sel=null;
+  attempts=3; stage=0; missionDone=false;
+  document.querySelectorAll('.attempt-dot').forEach(d=>d.classList.remove('used'));
+  ['s1-feedback','s2-feedback','s3-feedback'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
+  ['stage1-section','stage2-section','stage3-section'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
+  document.getElementById('ev-progress').style.width='0%';
+  document.getElementById('open-counter').innerHTML='// 開けるファイルは残り <span id="open-remaining">'+MAX_OPEN+'</span> 件。選べ。';
+  const inp=document.getElementById('s2-input'); if(inp) inp.value='';
+  const inp1=document.getElementById('s1-input'); if(inp1){ inp1.value=''; inp1.readOnly=false; }
+  document.getElementById('s1-btn').disabled=true;
+  skipTyping(); show('phase-end',false); show('phase-intro',true); typeIntro();
+  scrollTop();
+}
+
+function show(id, visible) {
+  const el=document.getElementById(id);
+  if(visible) el.classList.add('active');
+  else el.classList.remove('active');
+}
+function scrollTop() { document.getElementById('scroll').scrollTo({top:0,behavior:'smooth'}); }
+typeIntro();
+</script>
+</body>
+</html>
